@@ -7,9 +7,6 @@
 COLOR_FIELD = "dl_src"
 COLOR_VALUE = "ee:ee:ee:ee:ee:"
 
-# Must match coloring's settings.COOKIE_PREFIX (probe PacketIn filter).
-COLORING_COOKIE_PREFIX = 0xAC
-
 # OpenFlow PacketOut Action OFPP_TABLE for OF1.3
 OFPP_TABLE_13 = 4294967289
 
