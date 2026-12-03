@@ -1,7 +1,26 @@
 """Test the /shared/colors.py."""
 
 from unittest.mock import patch, MagicMock
-from napps.amlight.sdntrace.shared.colors import Colors
+from napps.amlight.sdntrace.shared.colors import Colors, color_from_dpid
+
+
+class TestColorFromDpid:
+    """Test the color_from_dpid helper."""
+
+    def test_color_from_dpid(self):
+        """Colors match coloring for any DPID, including non
+        'ee:ee:ee:ee:ee:'-prefixed ones (issue #125)."""
+        assert color_from_dpid("00:00:00:00:00:00:00:01") == \
+            "ee:ee:ee:ee:ee:01"
+        assert color_from_dpid("00:00:00:00:00:40:00:03") == \
+            "ee:ee:ee:40:ee:03"
+        assert color_from_dpid("00:00:00:00:00:04:00:01") == \
+            "ee:ee:ee:04:ee:01"
+
+    def test_color_from_dpid_collision(self):
+        """0x00 and 0xee DPID bytes alias to the same color."""
+        assert color_from_dpid("00:00:00:00:00:00:00:12") == \
+            color_from_dpid("00:00:00:00:00:ee:00:12")
 
 
 # pylint: disable=protected-access

@@ -12,8 +12,12 @@ from napps.amlight.sdntrace.backends.of_parser import (
 class TestOFParser:
     """Unit tests for backends.of_parser functions"""
 
-    def test_process_packet_in(self):
+    @patch("napps.amlight.sdntrace.backends.openflow13.Switches")
+    def test_process_packet_in(self, mock_switches):
         """Test process packet in for openflow13 with data."""
+        switch = MagicMock()
+        switch.dpid = "00:00:00:00:00:00:00:01"  # color -> ee:ee:ee:ee:ee:01
+        mock_switches.return_value.get_switches.return_value = [switch]
         raw = b"\x00\x15\xaf\xd58\x98\xee\xee\xee\xee\xee\x01\x08\x00testdata"
         # Ethernet(destination='00:15:af:d5:38:98',
         #          source='ee:ee:ee:ee:ee:01', ether_type=0x800,

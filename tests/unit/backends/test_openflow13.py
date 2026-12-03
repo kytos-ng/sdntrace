@@ -13,12 +13,21 @@ from napps.amlight.sdntrace.backends.openflow13 import (
 class TestOpenflow13:
     """Unit tests for backends.openflow13 functions"""
 
-    def test_packet_in_with_color(self):
+    @staticmethod
+    def _mock_switches(mock_switches, *dpids):
+        """Make openflow13.Switches() return switches with the given DPIDs."""
+        switches = []
+        for dpid in dpids:
+            switch = MagicMock()
+            switch.dpid = dpid
+            switches.append(switch)
+        mock_switches.return_value.get_switches.return_value = switches
+
+    @patch("napps.amlight.sdntrace.backends.openflow13.Switches")
+    def test_packet_in_with_color(self, mock_switches):
         """Test packet in with color ee:ee:ee:ee:ee:01."""
+        self._mock_switches(mock_switches, "00:00:00:00:00:00:00:01")
         raw = b"\x00\x15\xaf\xd58\x98\xee\xee\xee\xee\xee\x01\x08\x00testdata"
-        # Ethernet(destination='00:15:af:d5:38:98',
-        #          source='ee:ee:ee:ee:ee:01', ether_type=0x800,
-        #          data=b'testdata')
         packet_in_msg = MagicMock()
         packet_in_msg.data.value = raw
         packet_in_msg.in_port.value = 1
@@ -33,8 +42,31 @@ class TestOpenflow13:
         assert in_port == 1
         assert switch == "ee:ee:ee:ee:ee:01"
 
-    def test_normal_packet_in(self):
+    @patch("napps.amlight.sdntrace.backends.openflow13.Switches")
+    def test_packet_in_with_non_ee_prefixed_color(self, mock_switches):
+        """Probe with a non 'ee:ee:ee:ee:ee:' color must be recognized
+        (issue #125). DPID 00:00:00:00:00:40:00:03 -> ee:ee:ee:40:ee:03."""
+        self._mock_switches(mock_switches, "00:00:00:00:00:40:00:03")
+        raw = b"\x00\x15\xaf\xd58\x98\xee\xee\xee@\xee\x03\x08\x00testdata"
+        packet_in_msg = MagicMock()
+        packet_in_msg.data.value = raw
+        packet_in_msg.in_port.value = 1
+
+        event = MagicMock()
+        event.source.switch = "ee:ee:ee:40:ee:03"
+        event.message.in_port = 1
+
+        ethernet, in_port, switch = packet_in(event, packet_in_msg)
+
+        assert ethernet.source.value == "ee:ee:ee:40:ee:03"
+        assert in_port == 1
+        assert switch == "ee:ee:ee:40:ee:03"
+
+    @patch("napps.amlight.sdntrace.backends.openflow13.Switches")
+    def test_normal_packet_in(self, mock_switches):
         """Test packet in without color."""
+        # There is a switch, but its color does not match the packet source.
+        self._mock_switches(mock_switches, "00:00:00:00:00:00:00:01")
         raw = b"\x00\x15\xaf\xd58\x98\x00\x1f:>\x9a\xcf\x08\x00testdata"
         # Ethernet(destination='00:15:af:d5:38:98',
         #          source='00:1f:3a:3e:9a:cf', ether_type=0x800,

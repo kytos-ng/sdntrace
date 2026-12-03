@@ -5,6 +5,8 @@
 
 from kytos.core import KytosEvent, log
 from napps.amlight.sdntrace import settings
+from napps.amlight.sdntrace.shared.colors import color_from_dpid
+from napps.amlight.sdntrace.shared.switches import Switches
 from pyof.foundation.network_types import Ethernet
 from pyof.v0x04.common.action import ActionOutput
 from pyof.v0x04.controller2switch.packet_out import PacketOut
@@ -27,7 +29,9 @@ def packet_in(event, packet_in_msg):
     ethernet = Ethernet()
     ethernet.unpack(packet_in_msg.data.value)
 
-    if settings.COLOR_VALUE in ethernet.source.value:
+    source = ethernet.source.value
+    if any(source == color_from_dpid(switch.dpid)
+           for switch in Switches().get_switches()):
         log.debug("OpenFlow 1.3 PacketIn Trace Msg Received")
 
         in_port = event.message.in_port
