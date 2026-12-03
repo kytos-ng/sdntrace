@@ -24,6 +24,7 @@ class TestOFParser:
         #          data=b'testdata')
         packet_in_msg = MagicMock()
         packet_in_msg.data.value = raw
+        packet_in_msg.cookie.value = 0xAC00000000000001
 
         event = MagicMock()
         event.source.switch = "ee:ee:ee:ee:ee:01"
