@@ -26,16 +26,15 @@ def packet_in(event, packet_in_msg):
         0, 0, 0 if it is not a trace probe
     """
 
-    if packet_in_msg.cookie.value >> 56 != settings.COLORING_COOKIE_PREFIX:
-        log.debug("PacketIn is not a Data Trace Probe")
-        return 0, 0, 0
-
     ethernet = Ethernet()
     ethernet.unpack(packet_in_msg.data.value)
 
     source = ethernet.source.value
-    if any(source == color_from_dpid(switch.dpid)
-           for switch in Switches().get_switches()):
+    colors = {color_from_dpid(switch.dpid)
+              for switch in Switches().get_switches()}
+    log.info("DEBUG probe? cookie=%#x src=%s colors=%s match=%s",
+             packet_in_msg.cookie.value, source, colors, source in colors)
+    if source in colors:
         log.debug("OpenFlow 1.3 PacketIn Trace Msg Received")
 
         in_port = event.message.in_port
