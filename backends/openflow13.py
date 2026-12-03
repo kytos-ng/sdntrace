@@ -26,6 +26,10 @@ def packet_in(event, packet_in_msg):
         0, 0, 0 if it is not a trace probe
     """
 
+    if packet_in_msg.cookie.value >> 56 != settings.COLORING_COOKIE_PREFIX:
+        log.debug("PacketIn is not a Data Trace Probe")
+        return 0, 0, 0
+
     ethernet = Ethernet()
     ethernet.unpack(packet_in_msg.data.value)
 

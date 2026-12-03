@@ -13,6 +13,8 @@ from napps.amlight.sdntrace.backends.openflow13 import (
 class TestOpenflow13:
     """Unit tests for backends.openflow13 functions"""
 
+    COLOR_COOKIE = 0xAC00000000000001
+
     @staticmethod
     def _mock_switches(mock_switches, *dpids):
         """Make openflow13.Switches() return switches with the given DPIDs."""
@@ -30,6 +32,7 @@ class TestOpenflow13:
         raw = b"\x00\x15\xaf\xd58\x98\xee\xee\xee\xee\xee\x01\x08\x00testdata"
         packet_in_msg = MagicMock()
         packet_in_msg.data.value = raw
+        packet_in_msg.cookie.value = self.COLOR_COOKIE
         packet_in_msg.in_port.value = 1
 
         event = MagicMock()
@@ -50,6 +53,7 @@ class TestOpenflow13:
         raw = b"\x00\x15\xaf\xd58\x98\xee\xee\xee@\xee\x03\x08\x00testdata"
         packet_in_msg = MagicMock()
         packet_in_msg.data.value = raw
+        packet_in_msg.cookie.value = self.COLOR_COOKIE
         packet_in_msg.in_port.value = 1
 
         event = MagicMock()
@@ -63,9 +67,30 @@ class TestOpenflow13:
         assert switch == "ee:ee:ee:40:ee:03"
 
     @patch("napps.amlight.sdntrace.backends.openflow13.Switches")
+    def test_packet_in_wrong_cookie(self, mock_switches):
+        """A PacketIn without the coloring cookie prefix is discarded
+        up front, even if its source would match a switch color."""
+        self._mock_switches(mock_switches, "00:00:00:00:00:00:00:01")
+        raw = b"\x00\x15\xaf\xd58\x98\xee\xee\xee\xee\xee\x01\x08\x00testdata"
+        packet_in_msg = MagicMock()
+        packet_in_msg.data.value = raw
+        packet_in_msg.cookie.value = 0xFFFFFFFFFFFFFFFF
+        packet_in_msg.in_port.value = 1
+
+        event = MagicMock()
+        event.source.switch = "ee:ee:ee:ee:ee:01"
+
+        ethernet, in_port, switch = packet_in(event, packet_in_msg)
+
+        mock_switches.return_value.get_switches.assert_not_called()
+        assert ethernet == 0
+        assert in_port == 0
+        assert switch == 0
+
+    @patch("napps.amlight.sdntrace.backends.openflow13.Switches")
     def test_normal_packet_in(self, mock_switches):
-        """Test packet in without color."""
-        # There is a switch, but its color does not match the packet source.
+        """PacketIn with the coloring cookie but a source that is not a
+        known switch color is not a probe."""
         self._mock_switches(mock_switches, "00:00:00:00:00:00:00:01")
         raw = b"\x00\x15\xaf\xd58\x98\x00\x1f:>\x9a\xcf\x08\x00testdata"
         # Ethernet(destination='00:15:af:d5:38:98',
@@ -73,6 +98,7 @@ class TestOpenflow13:
         #          data=b'testdata')
         packet_in_msg = MagicMock()
         packet_in_msg.data.value = raw
+        packet_in_msg.cookie.value = self.COLOR_COOKIE
         packet_in_msg.in_port.value = 1
 
         event = MagicMock()
