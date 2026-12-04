@@ -414,6 +414,8 @@ class TestTraceManagerTheadTest:
         self.trace_manager._request_queue = Queue()
         _ = await self.trace_manager.new_trace(trace_entries)
 
+        self.trace_manager._spawn_trace = MagicMock()
+
         trace_thread = threading.Thread(target=self.trace_manager._run_traces)
         with patch.object(
             TraceManager, "is_tracing_running", side_effect=self.run_trace_once
