@@ -3,9 +3,23 @@
 """
 
 
+import struct
+
 import httpx
 from kytos.core import log
 from napps.amlight.sdntrace import settings
+
+
+def color_from_dpid(dpid: str) -> str:
+    """Compute a switch color (dl_src) the same way amlight/coloring does.
+
+    Mirrors coloring's ``color_to_field()`` for ``dl_src``, e.g.
+    "00:00:00:00:00:40:00:03" -> "ee:ee:ee:40:ee:03".
+    """
+    color = int(dpid.replace(":", "")[4:], 16) & 0xffffffffffffffff
+    mac = ":".join(f"{byte:02x}" for byte in struct.pack("!Q", color)[2:])
+    mac = mac.replace("00", "ee")
+    return mac[:1] + "e" + mac[2:]
 
 
 class Colors(object):

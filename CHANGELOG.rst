@@ -6,6 +6,13 @@ All notable changes to the sdntrace NApp will be documented in this file.
 [UNRELEASED] - Under development
 ********************************
 
+[2025.2.2] - 2026-12-03
+***********************
+
+Fixed
+=====
+- Trace probes are now identified by matching their source against the colors derived from the tracked switches' DPIDs, instead of a hardcoded ``ee:ee:ee:ee:ee:`` prefix. This fixes traces stopping early for switches whose DPID produces a color without that prefix (e.g. DPIDs with non-zero middle bytes).
+
 [2025.2.1] - 2026-07-20
 ***********************
 
