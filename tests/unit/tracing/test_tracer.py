@@ -8,6 +8,7 @@ import pytest
 from napps.amlight.sdntrace.tracing.trace_msg import TraceMsg
 from napps.amlight.sdntrace.tracing.trace_manager import TraceManager
 from napps.amlight.sdntrace.tracing.tracer import TracePath
+from napps.amlight.sdntrace.tracing.trace_entries import TraceEntries
 from napps.amlight.sdntrace.tracing.rest import FormatRest
 from napps.amlight.sdntrace.shared.switches import Switches
 
@@ -641,3 +642,40 @@ class TestTracePath:
         result, packet_in = tracer.send_trace_probe("switch_mock", 1, "probe_mock")
         assert result == "pre-ended"
         assert packet_in is False
+
+    @patch("napps.amlight.sdntrace.shared.colors.Colors.get_switch_color")
+    @patch("napps.amlight.sdntrace.shared.switches.Switches.get_switch")
+    def test_tracepath_disconnected_switch(
+        self, mock_get_switch, mock_switch_colors
+    ):
+        """A trace on a disconnected switch must end with an error result."""
+        mock_switch_colors.return_value = {
+            "color_field": "dl_src",
+            "color_value": "ee:ee:ee:ee:ee:01",
+        }
+        switch = MagicMock()
+        switch.dpid = "00:00:00:00:00:00:00:01"
+        switch.connection = None
+        switch.features = None
+        mock_get_switch.return_value = switch
+
+        trace_id = 30001
+        entries = {
+            "trace": {
+                "switch": {"dpid": switch.dpid, "in_port": 1},
+                "eth": {"dl_vlan": 100},
+                "timeout": 0.1,
+            }
+        }
+        trace_entries = TraceEntries()
+        trace_entries.load_entries(entries)
+
+        self.trace_manager._spawn_trace(trace_id, trace_entries)
+
+        result = self.trace_manager.get_result(trace_id)
+        assert result["request_id"] == trace_id
+        assert result["result"][0]["type"] == "starting"
+        assert result["result"][-1]["type"] == "last"
+        assert result["result"][-1]["reason"] == "error"
+        assert "could not send trace probe" in result["result"][-1]["msg"].lower()
+        assert trace_id not in self.trace_manager._running_traces
