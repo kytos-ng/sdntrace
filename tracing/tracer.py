@@ -106,6 +106,15 @@ class TracePath(object):
                 # Trace got canceled. Kytos may have shut down.
                 self.rest.add_trace_step(self.trace_result, trace_type=result)
                 break
+            if result == 'error':
+                log.error("Trace %s: Could not send trace probe!" % self.id)
+                self.rest.add_trace_step(self.trace_result, trace_type='last',
+                                         reason='error',
+                                         msg='Could not send trace probe. '
+                                             'Switch is not connected or its '
+                                             'OpenFlow version is not supported')
+                self.trace_ended = True
+                break
             if result == 'timeout':
                 self.rest.add_trace_step(self.trace_result, trace_type='last')
                 log.warning("Trace %s: Trace Completed!" % self.id)
@@ -146,8 +155,9 @@ class TracePath(object):
             log.info(f'Trace {self.id}: Sending POut to switch:'
                         f' {switch.dpid} and in_port {in_port}.'
                         f' Timeout: {self.init_entries.timeout}')
-            send_packet_out(self.trace_mgr.controller,
-                            switch, in_port, probe_pkt)
+            if not send_packet_out(self.trace_mgr.controller,
+                                   switch, in_port, probe_pkt):
+                return 'error', False
 
             remaining_time = self.init_entries.timeout
             pkt_in_msg = None

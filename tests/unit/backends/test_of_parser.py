@@ -76,9 +76,10 @@ class TestOFParser:
         port = MagicMock()
         data = MagicMock()
 
-        send_packet_out(controller, switch, port, data)
+        result = send_packet_out(controller, switch, port, data)
 
         mock_of13_packet_out.assert_called_once()
+        assert result is True
 
     @patch("napps.amlight.sdntrace.backends.openflow13.send_packet_out")
     def test_process_packet_out_error(self, mock_of13_packet_out):
@@ -90,6 +91,58 @@ class TestOFParser:
         port = MagicMock()
         data = MagicMock()
 
-        send_packet_out(controller, switch, port, data)
+        result = send_packet_out(controller, switch, port, data)
 
         mock_of13_packet_out.assert_not_called()
+        assert result is False
+
+    @patch("napps.amlight.sdntrace.backends.openflow13.send_packet_out")
+    def test_send_packet_out_without_features_assumes_of13(
+        self, mock_of13_packet_out
+    ):
+        """A connected switch without features yet is assumed to be OF 1.3."""
+        controller = MagicMock()
+        switch = MagicMock()
+        switch.connection = MagicMock()
+        switch.features = None
+
+        port = MagicMock()
+        data = MagicMock()
+
+        result = send_packet_out(controller, switch, port, data)
+
+        mock_of13_packet_out.assert_called_once_with(
+            controller, switch, port, data
+        )
+        assert result is True
+
+    @patch("napps.amlight.sdntrace.backends.openflow13.send_packet_out")
+    def test_send_packet_out_disconnected_switch(self, mock_of13_packet_out):
+        """A switch that is not connected must not raise nor send a PacketOut."""
+        controller = MagicMock()
+        switch = MagicMock()
+        switch.connection = None
+        switch.features = None
+
+        port = MagicMock()
+        data = MagicMock()
+
+        result = send_packet_out(controller, switch, port, data)
+
+        mock_of13_packet_out.assert_not_called()
+        assert result is False
+
+    @patch("napps.amlight.sdntrace.backends.openflow13.send_packet_out")
+    def test_send_packet_out_closed_connection(self, mock_of13_packet_out):
+        """A switch whose connection is closed must not send a PacketOut."""
+        controller = MagicMock()
+        switch = MagicMock()
+        switch.connection.is_alive.return_value = False
+
+        port = MagicMock()
+        data = MagicMock()
+
+        result = send_packet_out(controller, switch, port, data)
+
+        mock_of13_packet_out.assert_not_called()
+        assert result is False

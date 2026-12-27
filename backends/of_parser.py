@@ -33,12 +33,21 @@ def send_packet_out(controller, switch, port, data):
         switch: OpenFlow datapath
         port: in_port
         data: Ethernet frame
+    Return:
+        True if the PacketOut was sent, False otherwise
     """
+    if switch.connection is None or not switch.connection.is_alive():
+        log.error(f"Switch {switch.dpid} is not connected")
+        return False
 
-    of_version = switch.features.header.version
+    features = getattr(switch, "features", None)
+    # of_core only supports OpenFlow 1.3, so if the features reply has not
+    # been processed yet (e.g. right after a controller restart) assume 1.3.
+    of_version = features.header.version if features is not None else None
 
-    if of_version.value == 4:
+    if of_version is None or of_version.value == 4:
         openflow13.send_packet_out(controller, switch, port, data)
+        return True
     else:
         log.error("Invalid OpenFlow version")
-        return
+        return False
